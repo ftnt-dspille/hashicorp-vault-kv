@@ -1,0 +1,1808 @@
+{
+  "type": "workflow_collections",
+  "macros": [],
+  "exported_tags": [],
+  "data": [
+    {
+      "@type": "WorkflowCollection",
+      "name": "Sample - HashiCorp Vault KV - 1.2.2",
+      "description": "Use-case playbooks for the HashiCorp Vault KV connector. They rotate a secret and verify the new version by reading it back, find the secrets carrying a tag and update their metadata, audit a folder of secrets (versions and custom metadata), and revoke a bad version and confirm it is gone. Secret values are never written to a summary.",
+      "visible": true,
+      "image": null,
+      "uuid": "60ea4d0f-f709-59f1-ab59-019ef8c2636a",
+      "recordTags": [],
+      "workflows": [
+        {
+          "@type": "Workflow",
+          "name": "Rotate and Verify Secret",
+          "aliasName": null,
+          "tag": "#HashiCorp Vault",
+          "recordTags": [],
+          "description": "Problem: a credential in Vault must be replaced and the rotation must be provably in effect, not just written. This playbook checks the token, confirms the secret already exists (so a typo does not create a new secret), writes the new field set as a new KV version, reads that exact version back and checks that the version Vault reports as current is the one just written. The summary names the path and the version change; it never includes the secret value.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796687598,
+          "collection": "/api/3/workflow_collections/60ea4d0f-f709-59f1-ab59-019ef8c2636a",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/f51ca1b3-511f-5e8e-ad8e-7c13fb2d857e",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "secret_path",
+                    "label": "Secret path under the mount (e.g. apps/openwebui)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "secret_data",
+                    "label": "New secret fields as a JSON object (all fields to keep)",
+                    "formType": "textarea",
+                    "dataType": "text",
+                    "type": "string"
+                  }
+                ],
+                "title": "Rotate and Verify Secret",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "82ff3243-23f0-5c44-a70b-15d653db7381",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "secret_path": "{{vars.request.data[\"secret_path\"]}}",
+                      "secret_data": "{{vars.request.data[\"secret_data\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "f51ca1b3-511f-5e8e-ad8e-7c13fb2d857e"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Prepare",
+              "description": null,
+              "arguments": {
+                "path": "{{ vars.input.params.secret_path | trim | trim('/') }}"
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "406bfa62-e708-550d-b8b4-c3811000c7fb"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Check Token",
+              "description": null,
+              "arguments": {
+                "connector": "hashicorp-vault-kv",
+                "operation": "get_health",
+                "ignore_errors": true,
+                "version": "1.2.2",
+                "name": "HashiCorp Vault KV",
+                "operationTitle": "Get Health",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "f8cfc278-12f0-5d8a-9623-e126dd3e0bb5"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Token Valid",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "token valid",
+                    "condition": "{{ vars.steps.Check_Token.data is defined and vars.steps.Check_Token.data is not none and vars.steps.Check_Token.data.valid == true }}",
+                    "step_iri": "/api/3/workflow_steps/76c66f44-f762-57d1-9d02-ba21aaee2af8",
+                    "step_name": "Read Before"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/9330ae3d-60e7-52a3-815f-e286a48fd798",
+                    "step_name": "Report Token Failed"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "5e3394a5-cccd-5839-b589-bd345800a3f2"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Read Before",
+              "description": null,
+              "arguments": {
+                "connector": "hashicorp-vault-kv",
+                "operation": "read_metadata",
+                "params": {
+                  "path": "{{ vars.path }}",
+                  "missing_ok": true
+                },
+                "ignore_errors": true,
+                "version": "1.2.2",
+                "name": "HashiCorp Vault KV",
+                "operationTitle": "Get Secret Metadata",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "76c66f44-f762-57d1-9d02-ba21aaee2af8"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Secret Exists",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "secret exists",
+                    "condition": "{{ vars.steps.Read_Before.data is defined and vars.steps.Read_Before.data is not none and vars.steps.Read_Before.data.exists == true }}",
+                    "step_iri": "/api/3/workflow_steps/53c35c28-cfbe-5f92-9180-2041e3de3c33",
+                    "step_name": "Write New Version"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/16b1a14b-6196-5de6-a76d-641ee59210f7",
+                    "step_name": "Report Missing Secret"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "48632a08-4de6-5324-b387-740755a38802"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Write New Version",
+              "description": null,
+              "arguments": {
+                "connector": "hashicorp-vault-kv",
+                "operation": "write_secret",
+                "params": {
+                  "path": "{{ vars.path }}",
+                  "secret_data": "{{ vars.input.params.secret_data }}",
+                  "create_only": false
+                },
+                "ignore_errors": true,
+                "version": "1.2.2",
+                "name": "HashiCorp Vault KV",
+                "operationTitle": "Write Secret",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "900",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "53c35c28-cfbe-5f92-9180-2041e3de3c33"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Write Succeeded",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "new version written",
+                    "condition": "{{ vars.steps.Write_New_Version.data is defined and vars.steps.Write_New_Version.data is not none and vars.steps.Write_New_Version.data.version is defined }}",
+                    "step_iri": "/api/3/workflow_steps/7678a4d3-1759-5e1d-8d24-13ef81f37f2d",
+                    "step_name": "Read Back Version"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/04b1d9c2-8983-5946-bca5-9b4235c72f0a",
+                    "step_name": "Report Write Failed"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "1030",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "c7b5832a-c64f-51a8-8c88-74f619d84f26"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Read Back Version",
+              "description": null,
+              "arguments": {
+                "connector": "hashicorp-vault-kv",
+                "operation": "read_secret",
+                "params": {
+                  "path": "{{ vars.path }}",
+                  "version": "{{ vars.steps.Write_New_Version.data.version }}"
+                },
+                "ignore_errors": true,
+                "version": "1.2.2",
+                "name": "HashiCorp Vault KV",
+                "operationTitle": "Read Secret",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "1160",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "7678a4d3-1759-5e1d-8d24-13ef81f37f2d"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Check Current Version",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "read-back matches the written version",
+                    "condition": "{{ vars.steps.Read_Back_Version.data is defined and vars.steps.Read_Back_Version.data is not none and vars.steps.Read_Back_Version.data.version == vars.steps.Write_New_Version.data.version }}",
+                    "step_iri": "/api/3/workflow_steps/5ff48c28-bd23-5683-ab91-7c82dccbd146",
+                    "step_name": "Confirm Current"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/6d4fa250-be20-5a9b-b9d0-c893ebb7a413",
+                    "step_name": "Report Unverified"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "1290",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "7de947ba-1e66-5357-8199-8f5497183fdb"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Confirm Current",
+              "description": null,
+              "arguments": {
+                "connector": "hashicorp-vault-kv",
+                "operation": "read_metadata",
+                "params": {
+                  "path": "{{ vars.path }}"
+                },
+                "ignore_errors": true,
+                "version": "1.2.2",
+                "name": "HashiCorp Vault KV",
+                "operationTitle": "Get Secret Metadata",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "1420",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "5ff48c28-bd23-5683-ab91-7c82dccbd146"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Decide Current",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "written version is current",
+                    "condition": "{{ vars.steps.Confirm_Current.data is defined and vars.steps.Confirm_Current.data is not none and vars.steps.Confirm_Current.data.current_version == vars.steps.Write_New_Version.data.version and vars.steps.Confirm_Current.data.current_deleted == false }}",
+                    "step_iri": "/api/3/workflow_steps/b1dbea70-3969-5e59-a444-45c1ca722b7f",
+                    "step_name": "Summarize Rotation"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/6d4fa250-be20-5a9b-b9d0-c893ebb7a413",
+                    "step_name": "Report Unverified"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "1550",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "dfda77a3-4356-5ab1-968f-2ba2227d1be4"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarize Rotation",
+              "description": null,
+              "arguments": {
+                "summary": "{%- set before = vars.steps.Read_Before.data.current_version -%}\n{%- set new = vars.steps.Write_New_Version.data.version -%}\n{%- set keys = vars.steps.Read_Back_Version.data.data | list -%}\nRotated {{ vars.path }}: version {{ before }} replaced by version {{ new }}.\nVerified: version {{ new }} was read back and Vault reports it as the current version.\nFields stored in version {{ new }}: {{ keys | join(', ') if keys else 'none' }}.\nThe secret value is not included in this summary.\n"
+              },
+              "status": null,
+              "top": "1680",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "b1dbea70-3969-5e59-a444-45c1ca722b7f"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Missing Secret",
+              "description": null,
+              "arguments": {
+                "summary": "Rotation NOT applied: no secret exists at {{ vars.path }} (or the token cannot read its metadata). Nothing was written. If the secret is new, create it with the Write Secret operation using Create Only; if the path is wrong, check it and run again."
+              },
+              "status": null,
+              "top": "900",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "16b1a14b-6196-5de6-a76d-641ee59210f7"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Token Failed",
+              "description": null,
+              "arguments": {
+                "summary": "Rotation NOT applied: the Vault connection or token check failed, so nothing was written to {{ vars.path }}. Check the server URL and token in the connector configuration, then run again."
+              },
+              "status": null,
+              "top": "640",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "9330ae3d-60e7-52a3-815f-e286a48fd798"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Write Failed",
+              "description": null,
+              "arguments": {
+                "summary": "Rotation NOT applied: Vault rejected the write to {{ vars.path }}. The token needs create or update rights on that path, and the new secret data must be a JSON object. The secret is unchanged."
+              },
+              "status": null,
+              "top": "1160",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "04b1d9c2-8983-5946-bca5-9b4235c72f0a"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Unverified",
+              "description": null,
+              "arguments": {
+                "summary": "Rotation of {{ vars.path }} WRITTEN but NOT verified: the new version could not be read back or is not the current version. Check the secret in Vault before relying on it; the previous version is still readable by its number."
+              },
+              "status": null,
+              "top": "1680",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "6d4fa250-be20-5a9b-b9d0-c893ebb7a413"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "1810",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "4e1fec26-966e-5851-8731-ad16f84202ff"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Prepare",
+              "targetStep": "/api/3/workflow_steps/406bfa62-e708-550d-b8b4-c3811000c7fb",
+              "sourceStep": "/api/3/workflow_steps/f51ca1b3-511f-5e8e-ad8e-7c13fb2d857e",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "132cafdb-975e-56d2-bbbf-d87b25bfc233"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Prepare -> Check Token",
+              "targetStep": "/api/3/workflow_steps/f8cfc278-12f0-5d8a-9623-e126dd3e0bb5",
+              "sourceStep": "/api/3/workflow_steps/406bfa62-e708-550d-b8b4-c3811000c7fb",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "301856e7-9e38-5cff-9088-0697c8a47798"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Check Token -> Token Valid",
+              "targetStep": "/api/3/workflow_steps/5e3394a5-cccd-5839-b589-bd345800a3f2",
+              "sourceStep": "/api/3/workflow_steps/f8cfc278-12f0-5d8a-9623-e126dd3e0bb5",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "d95b95d2-8c4d-5b3a-a59e-99c34ed20d01"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Token Valid -> Read Before",
+              "targetStep": "/api/3/workflow_steps/76c66f44-f762-57d1-9d02-ba21aaee2af8",
+              "sourceStep": "/api/3/workflow_steps/5e3394a5-cccd-5839-b589-bd345800a3f2",
+              "label": "token valid",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "42c0a97a-815a-580c-bcf8-09a0b6b281b9"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Token Valid -> Report Token Failed",
+              "targetStep": "/api/3/workflow_steps/9330ae3d-60e7-52a3-815f-e286a48fd798",
+              "sourceStep": "/api/3/workflow_steps/5e3394a5-cccd-5839-b589-bd345800a3f2",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "4c05ce80-d855-5b4a-8ead-ac33119fd7a3"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Read Before -> Secret Exists",
+              "targetStep": "/api/3/workflow_steps/48632a08-4de6-5324-b387-740755a38802",
+              "sourceStep": "/api/3/workflow_steps/76c66f44-f762-57d1-9d02-ba21aaee2af8",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "f4eedd6d-9f39-55db-a65b-a4d0eada3d46"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Secret Exists -> Write New Version",
+              "targetStep": "/api/3/workflow_steps/53c35c28-cfbe-5f92-9180-2041e3de3c33",
+              "sourceStep": "/api/3/workflow_steps/48632a08-4de6-5324-b387-740755a38802",
+              "label": "secret exists",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "a04ae6ab-c70b-5c9f-9020-e0ff099b74dd"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Secret Exists -> Report Missing Secret",
+              "targetStep": "/api/3/workflow_steps/16b1a14b-6196-5de6-a76d-641ee59210f7",
+              "sourceStep": "/api/3/workflow_steps/48632a08-4de6-5324-b387-740755a38802",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "bdf60785-7310-505c-a62b-c5b8d3361916"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Write New Version -> Write Succeeded",
+              "targetStep": "/api/3/workflow_steps/c7b5832a-c64f-51a8-8c88-74f619d84f26",
+              "sourceStep": "/api/3/workflow_steps/53c35c28-cfbe-5f92-9180-2041e3de3c33",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "6b5073d8-e030-5680-8bc0-7f058ad83e19"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Write Succeeded -> Read Back Version",
+              "targetStep": "/api/3/workflow_steps/7678a4d3-1759-5e1d-8d24-13ef81f37f2d",
+              "sourceStep": "/api/3/workflow_steps/c7b5832a-c64f-51a8-8c88-74f619d84f26",
+              "label": "new version written",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "4a799a03-a6f4-5f9b-9165-208b674dfe78"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Write Succeeded -> Report Write Failed",
+              "targetStep": "/api/3/workflow_steps/04b1d9c2-8983-5946-bca5-9b4235c72f0a",
+              "sourceStep": "/api/3/workflow_steps/c7b5832a-c64f-51a8-8c88-74f619d84f26",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "faa531a2-6366-59ab-a5dc-9ea985d53ce1"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Read Back Version -> Check Current Version",
+              "targetStep": "/api/3/workflow_steps/7de947ba-1e66-5357-8199-8f5497183fdb",
+              "sourceStep": "/api/3/workflow_steps/7678a4d3-1759-5e1d-8d24-13ef81f37f2d",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "39b267ab-4d97-5522-91ae-625fa34f8822"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Check Current Version -> Confirm Current",
+              "targetStep": "/api/3/workflow_steps/5ff48c28-bd23-5683-ab91-7c82dccbd146",
+              "sourceStep": "/api/3/workflow_steps/7de947ba-1e66-5357-8199-8f5497183fdb",
+              "label": "read-back matches the written version",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "229829c8-e61b-59d3-9f42-31e049701f83"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Check Current Version -> Report Unverified",
+              "targetStep": "/api/3/workflow_steps/6d4fa250-be20-5a9b-b9d0-c893ebb7a413",
+              "sourceStep": "/api/3/workflow_steps/7de947ba-1e66-5357-8199-8f5497183fdb",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "c5c627e0-e28a-5d38-838f-45f8b792a76b"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Confirm Current -> Decide Current",
+              "targetStep": "/api/3/workflow_steps/dfda77a3-4356-5ab1-968f-2ba2227d1be4",
+              "sourceStep": "/api/3/workflow_steps/5ff48c28-bd23-5683-ab91-7c82dccbd146",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "90df9b77-0115-567a-a14a-3691ad1f5970"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Decide Current -> Summarize Rotation",
+              "targetStep": "/api/3/workflow_steps/b1dbea70-3969-5e59-a444-45c1ca722b7f",
+              "sourceStep": "/api/3/workflow_steps/dfda77a3-4356-5ab1-968f-2ba2227d1be4",
+              "label": "written version is current",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "7bd06d2b-a959-5633-97b9-9362e93be44f"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Decide Current -> Report Unverified",
+              "targetStep": "/api/3/workflow_steps/6d4fa250-be20-5a9b-b9d0-c893ebb7a413",
+              "sourceStep": "/api/3/workflow_steps/dfda77a3-4356-5ab1-968f-2ba2227d1be4",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "600d2e3a-4e8b-59b0-8928-7a2048ed879c"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarize Rotation -> End",
+              "targetStep": "/api/3/workflow_steps/4e1fec26-966e-5851-8731-ad16f84202ff",
+              "sourceStep": "/api/3/workflow_steps/b1dbea70-3969-5e59-a444-45c1ca722b7f",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "9e28237e-bac0-5ee2-b0a6-f7941b712a4a"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Missing Secret -> End",
+              "targetStep": "/api/3/workflow_steps/4e1fec26-966e-5851-8731-ad16f84202ff",
+              "sourceStep": "/api/3/workflow_steps/16b1a14b-6196-5de6-a76d-641ee59210f7",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "caa6808c-9d55-5f83-95c6-d4226d5fb4d9"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Token Failed -> End",
+              "targetStep": "/api/3/workflow_steps/4e1fec26-966e-5851-8731-ad16f84202ff",
+              "sourceStep": "/api/3/workflow_steps/9330ae3d-60e7-52a3-815f-e286a48fd798",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "cc656f22-1b24-53b7-97cc-81fc7964d3e9"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Write Failed -> End",
+              "targetStep": "/api/3/workflow_steps/4e1fec26-966e-5851-8731-ad16f84202ff",
+              "sourceStep": "/api/3/workflow_steps/04b1d9c2-8983-5946-bca5-9b4235c72f0a",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "fb612d0f-9902-57a8-973e-707ab9396a8b"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Unverified -> End",
+              "targetStep": "/api/3/workflow_steps/4e1fec26-966e-5851-8731-ad16f84202ff",
+              "sourceStep": "/api/3/workflow_steps/6d4fa250-be20-5a9b-b9d0-c893ebb7a413",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "8a155ad3-194b-5600-b667-260971eee8cf"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "87fe8c5b-d431-5a3d-93e5-75bbe006008e",
+          "owners": [],
+          "isPrivate": false
+        },
+        {
+          "@type": "Workflow",
+          "name": "Find and Update Tagged Secrets",
+          "aliasName": null,
+          "tag": "#HashiCorp Vault",
+          "recordTags": [],
+          "description": "Problem: every secret tagged with a given ID (for example a FortiAIGate key id) must get a status update when that ID is retired, and Vault cannot search by tag. This playbook walks the folder, finds the secret carrying each tag value, and updates only the secrets that match exactly one path. Values that match several secrets are reported as conflicts and left alone. It patches metadata only, so no secret value is read or changed.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796687598,
+          "collection": "/api/3/workflow_collections/60ea4d0f-f709-59f1-ab59-019ef8c2636a",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/96a84f6e-5e46-5a13-9e70-dc60f7f051f7",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "folder",
+                    "label": "Folder to search, including sub-folders (blank = whole mount)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "metadata_key",
+                    "label": "Custom metadata tag to look for (e.g. faig_key_id)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "tag_values",
+                    "label": "Tag values to find, as a JSON array or comma-separated",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "metadata_patch",
+                    "label": "Metadata to set on each match, as a JSON object (e.g. {\"status\": \"retired\"})",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  }
+                ],
+                "title": "Find and Update Tagged Secrets",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "37a77cb8-7ac9-5ac7-a3ce-f0b049c34bd1",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "folder": "{{vars.request.data[\"folder\"]}}",
+                      "metadata_key": "{{vars.request.data[\"metadata_key\"]}}",
+                      "tag_values": "{{vars.request.data[\"tag_values\"]}}",
+                      "metadata_patch": "{{vars.request.data[\"metadata_patch\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "96a84f6e-5e46-5a13-9e70-dc60f7f051f7"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Prepare",
+              "description": null,
+              "arguments": {
+                "folder": "{{ vars.input.params.folder | default('', true) | trim | trim('/') }}",
+                "metadata_key": "{{ vars.input.params.metadata_key | trim }}"
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "b809a307-80f2-5d4e-95fd-a9ef25ded1ad"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Find Tagged",
+              "description": null,
+              "arguments": {
+                "connector": "hashicorp-vault-kv",
+                "operation": "find_secrets_by_metadata",
+                "params": {
+                  "path": "{{ vars.folder }}",
+                  "metadata_key": "{{ vars.metadata_key }}",
+                  "values": "{{ vars.input.params.tag_values }}",
+                  "max_paths": 1000
+                },
+                "ignore_errors": true,
+                "version": "1.2.2",
+                "name": "HashiCorp Vault KV",
+                "operationTitle": "Find Secrets by Metadata",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "53d60200-75d2-5df1-84bb-7906ffe26055"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Find Succeeded",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "search returned",
+                    "condition": "{{ vars.steps.Find_Tagged.data is defined and vars.steps.Find_Tagged.data is not none }}",
+                    "step_iri": "/api/3/workflow_steps/969ce9e9-2737-52c7-8f22-7819589be65f",
+                    "step_name": "Any Match"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/1a4d242e-277a-5007-be44-fef04fccff91",
+                    "step_name": "Report Find Failed"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "8d07f21b-fcde-5e05-a624-58c3c14d80f7"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Any Match",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "at least one unambiguous match",
+                    "condition": "{{ vars.steps.Find_Tagged.data.matches | length > 0 }}",
+                    "step_iri": "/api/3/workflow_steps/8a4d126f-fd8b-5849-ac19-d8fb523d4e3d",
+                    "step_name": "Update Each Match"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/32c30744-fecd-54a4-ac63-bd968a698963",
+                    "step_name": "Summarize Find"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "969ce9e9-2737-52c7-8f22-7819589be65f"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Update Each Match",
+              "description": null,
+              "arguments": {
+                "connector": "hashicorp-vault-kv",
+                "operation": "patch_metadata",
+                "params": {
+                  "path": "{{ vars.item.path }}",
+                  "custom_metadata": "{{ vars.input.params.metadata_patch }}"
+                },
+                "ignore_errors": true,
+                "version": "1.2.2",
+                "name": "HashiCorp Vault KV",
+                "operationTitle": "Update Secret Metadata",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": "",
+                "for_each": {
+                  "item": "{{ vars.steps.Find_Tagged.data.matches }}",
+                  "parallel": false,
+                  "condition": ""
+                }
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "8a4d126f-fd8b-5849-ac19-d8fb523d4e3d"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarize Find",
+              "description": null,
+              "arguments": {
+                "summary": "{%- set f = vars.steps.Find_Tagged.data if (vars.steps.Find_Tagged.data is defined and vars.steps.Find_Tagged.data is not none) else none -%}\n{%- if f is none -%}\nSearch NOT run: Vault could not list or read the metadata under \"{{ vars.folder or 'the mount root' }}\". Check the folder and the token's list and read rights on metadata, then run again.\n{%- else -%}\nSearched {{ f.scanned }} secret(s) under \"{{ vars.folder or 'the mount root' }}\" for tag {{ vars.metadata_key }}; {{ f.tagged | length }} carry the tag.\n{%- set ups = vars.steps.Update_Each_Match if vars.steps.Update_Each_Match is defined else [] %}\n{%- set ns = namespace(i=0, ok=0, bad=0) %}\n{%- for m in f.matches %}\n{%- set r = ups[ns.i] if ns.i < (ups | length) else none %}\n{%- set ns.i = ns.i + 1 %}\n{%- if r is not none and r.data is defined and r.data is not none %}\n{%- set ns.ok = ns.ok + 1 %}\n- UPDATED {{ m.path }} ({{ vars.metadata_key }}={{ m.value }}): metadata keys now {{ r.data.custom_metadata.keys() | list | join(', ') }}, version {{ r.data.current_version }} unchanged.\n{%- else %}\n{%- set ns.bad = ns.bad + 1 %}\n- FAILED {{ m.path }} ({{ vars.metadata_key }}={{ m.value }}): the metadata update was refused; check the token's patch rights on the metadata path.\n{%- endif %}\n{%- endfor %}\n{%- if f.matches | length == 0 %}\nNo secret carries exactly one of the requested values; nothing was updated.\n{%- endif %}\n{%- if f.unmatched | length > 0 %}\nNot found (no secret carries it): {{ f.unmatched | join(', ') }}.\n{%- endif %}\n{%- for c in f.conflicts %}\nCONFLICT {{ c.value }}: {{ c.paths | length }} secrets carry this value ({{ c.paths | join(', ') }}). Not updated; resolve the duplicate and run again.\n{%- endfor %}\n{%- if f.deleted | length > 0 %}\nSkipped (latest version deleted): {{ f.deleted | join(', ') }}.\n{%- endif %}\n{%- if f.matches | length > 0 %}\nSummary: {{ ns.ok }} updated, {{ ns.bad }} failed. No secret value was read or changed.\n{%- endif %}\n{%- endif %}\n"
+              },
+              "status": null,
+              "top": "900",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "32c30744-fecd-54a4-ac63-bd968a698963"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Find Failed",
+              "description": null,
+              "arguments": {
+                "summary": "Search NOT run: the find call failed for {{ vars.folder or 'the mount root' }}. Check the connector configuration and the token's list and read rights on metadata. Nothing was updated."
+              },
+              "status": null,
+              "top": "640",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "1a4d242e-277a-5007-be44-fef04fccff91"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "1030",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "ba8c22d1-afc0-5470-8eb4-375d606c8a42"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Prepare",
+              "targetStep": "/api/3/workflow_steps/b809a307-80f2-5d4e-95fd-a9ef25ded1ad",
+              "sourceStep": "/api/3/workflow_steps/96a84f6e-5e46-5a13-9e70-dc60f7f051f7",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "f5eb9ea6-c2de-5065-8461-26125f45a389"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Prepare -> Find Tagged",
+              "targetStep": "/api/3/workflow_steps/53d60200-75d2-5df1-84bb-7906ffe26055",
+              "sourceStep": "/api/3/workflow_steps/b809a307-80f2-5d4e-95fd-a9ef25ded1ad",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "7e5be9ed-657b-55da-80dd-ff5a0c09d2c4"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Find Tagged -> Find Succeeded",
+              "targetStep": "/api/3/workflow_steps/8d07f21b-fcde-5e05-a624-58c3c14d80f7",
+              "sourceStep": "/api/3/workflow_steps/53d60200-75d2-5df1-84bb-7906ffe26055",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "3c612be3-f23f-5c4b-96d4-602180560dd4"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Find Succeeded -> Any Match",
+              "targetStep": "/api/3/workflow_steps/969ce9e9-2737-52c7-8f22-7819589be65f",
+              "sourceStep": "/api/3/workflow_steps/8d07f21b-fcde-5e05-a624-58c3c14d80f7",
+              "label": "search returned",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "98813d43-58e5-5572-a9e6-6331d9bbe113"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Find Succeeded -> Report Find Failed",
+              "targetStep": "/api/3/workflow_steps/1a4d242e-277a-5007-be44-fef04fccff91",
+              "sourceStep": "/api/3/workflow_steps/8d07f21b-fcde-5e05-a624-58c3c14d80f7",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "74e6caed-e404-573a-95a1-b108d28fc96d"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Any Match -> Update Each Match",
+              "targetStep": "/api/3/workflow_steps/8a4d126f-fd8b-5849-ac19-d8fb523d4e3d",
+              "sourceStep": "/api/3/workflow_steps/969ce9e9-2737-52c7-8f22-7819589be65f",
+              "label": "at least one unambiguous match",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "c18643b6-67b9-5ad0-a102-2e68f8874031"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Any Match -> Summarize Find",
+              "targetStep": "/api/3/workflow_steps/32c30744-fecd-54a4-ac63-bd968a698963",
+              "sourceStep": "/api/3/workflow_steps/969ce9e9-2737-52c7-8f22-7819589be65f",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "98a618de-0033-57aa-86df-6c7f76ec9e80"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Update Each Match -> Summarize Find",
+              "targetStep": "/api/3/workflow_steps/32c30744-fecd-54a4-ac63-bd968a698963",
+              "sourceStep": "/api/3/workflow_steps/8a4d126f-fd8b-5849-ac19-d8fb523d4e3d",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "6428f328-e4d9-5a87-8b6f-f8b7dca785cd"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarize Find -> End",
+              "targetStep": "/api/3/workflow_steps/ba8c22d1-afc0-5470-8eb4-375d606c8a42",
+              "sourceStep": "/api/3/workflow_steps/32c30744-fecd-54a4-ac63-bd968a698963",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "e5095881-458c-51b4-a284-3c6afcb8f083"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Find Failed -> End",
+              "targetStep": "/api/3/workflow_steps/ba8c22d1-afc0-5470-8eb4-375d606c8a42",
+              "sourceStep": "/api/3/workflow_steps/1a4d242e-277a-5007-be44-fef04fccff91",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "cbec5c49-05a4-5cde-aecd-2715396e88b6"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "da11dc15-42d3-5c52-8e8a-d092aadc3b14",
+          "owners": [],
+          "isPrivate": false
+        },
+        {
+          "@type": "Workflow",
+          "name": "Audit Secret Path",
+          "aliasName": null,
+          "tag": "#HashiCorp Vault",
+          "recordTags": [],
+          "description": "Problem: before a migration or a clean-up, someone needs to know what is stored under a folder: which secrets exist, how many versions each has, whether the latest version is deleted, and which custom metadata tags they carry. This playbook lists the folder and reads each entry's metadata (never a secret value), then writes one line per secret. Sub-folders are listed and must be audited by running this playbook on them.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796687598,
+          "collection": "/api/3/workflow_collections/60ea4d0f-f709-59f1-ab59-019ef8c2636a",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/96652051-0f68-5e12-b6b7-a09aca9ad3c7",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "path",
+                    "label": "Folder to audit (blank = mount root)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  }
+                ],
+                "title": "Audit Secret Path",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "2d095ba3-ffa0-5165-bd79-57e96b7cbae4",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "path": "{{vars.request.data[\"path\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "96652051-0f68-5e12-b6b7-a09aca9ad3c7"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Prepare",
+              "description": null,
+              "arguments": {
+                "folder": "{{ vars.input.params.path | default('', true) | trim | trim('/') }}"
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "9013f263-da17-54c8-8616-4b336d7b6d48"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "List Keys",
+              "description": null,
+              "arguments": {
+                "connector": "hashicorp-vault-kv",
+                "operation": "list_secrets",
+                "params": {
+                  "path": "{{ vars.folder }}"
+                },
+                "ignore_errors": true,
+                "version": "1.2.2",
+                "name": "HashiCorp Vault KV",
+                "operationTitle": "List Secrets",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "97fcfc6e-a5aa-5794-aaf3-018335ed3b80"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Has Keys",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "folder has entries",
+                    "condition": "{{ vars.steps.List_Keys.data is defined and vars.steps.List_Keys.data is not none and vars.steps.List_Keys.data['keys'] | length > 0 }}",
+                    "step_iri": "/api/3/workflow_steps/bcb16a55-fed3-57ee-8f35-2e44209c62df",
+                    "step_name": "Read Each Entry"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/a0881c09-8208-52e2-9f6f-84a831c27d7a",
+                    "step_name": "Summarize Empty"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "82528e57-5c3c-5ad3-874e-08068a82bf74"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Read Each Entry",
+              "description": null,
+              "arguments": {
+                "connector": "hashicorp-vault-kv",
+                "operation": "read_metadata",
+                "params": {
+                  "path": "{{ (vars.folder ~ '/' if vars.folder else '') ~ vars.item }}",
+                  "missing_ok": false
+                },
+                "ignore_errors": true,
+                "version": "1.2.2",
+                "name": "HashiCorp Vault KV",
+                "operationTitle": "Get Secret Metadata",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": "",
+                "for_each": {
+                  "item": "{{ vars.steps.List_Keys.data['keys'] }}",
+                  "parallel": false,
+                  "condition": ""
+                }
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "bcb16a55-fed3-57ee-8f35-2e44209c62df"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarize Audit",
+              "description": null,
+              "arguments": {
+                "summary": "{%- set keys = vars.steps.List_Keys.data['keys'] -%}\n{%- set reads = vars.steps.Read_Each_Entry if vars.steps.Read_Each_Entry is defined else [] -%}\nAudit of \"{{ vars.folder or 'the mount root' }}\": {{ keys | length }} entr{{ 'y' if keys | length == 1 else 'ies' }}.\n{%- set ns = namespace(i=0, secrets=0, folders=0, deleted=0, unreadable=0) %}\n{%- for k in keys %}\n{%- set r = reads[ns.i] if ns.i < (reads | length) else none %}\n{%- set ns.i = ns.i + 1 %}\n{%- if k.endswith('/') %}\n{%- set ns.folders = ns.folders + 1 %}\n- [folder] {{ k }}: sub-folder, run this audit on it to list its secrets.\n{%- elif r is none or r.data is not defined or r.data is none %}\n{%- set ns.unreadable = ns.unreadable + 1 %}\n- [unreadable] {{ k }}: metadata could not be read (check the token's read rights).\n{%- else %}\n{%- set ns.secrets = ns.secrets + 1 %}\n{%- set tags = r.data.custom_metadata %}\n{%- set tag_text = (tags.items() | map('join', '=') | list | join(', ')) if tags else 'no custom metadata' %}\n{%- if r.data.current_deleted %}\n{%- set ns.deleted = ns.deleted + 1 %}\n{%- endif %}\n- {{ k }}: version {{ r.data.current_version }}{{ ' (latest version DELETED)' if r.data.current_deleted else '' }}, updated {{ r.data.updated_time or 'unknown' }}; tags: {{ tag_text }}.\n{%- endif %}\n{%- endfor %}\nTotals: {{ ns.secrets }} secret(s), {{ ns.folders }} sub-folder(s), {{ ns.deleted }} with a deleted latest version, {{ ns.unreadable }} unreadable. No secret value was read.\n"
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "cc1c997f-c543-55f6-a191-808d98b9dbbc"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarize Empty",
+              "description": null,
+              "arguments": {
+                "summary": "Audit of \"{{ vars.folder or 'the mount root' }}\": nothing listed. The folder is empty, does not exist, or the token cannot list it. Check the path and the token's list rights."
+              },
+              "status": null,
+              "top": "640",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "a0881c09-8208-52e2-9f6f-84a831c27d7a"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "900",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "d1a4b51d-4a18-5dd0-9de1-661be500eab6"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Prepare",
+              "targetStep": "/api/3/workflow_steps/9013f263-da17-54c8-8616-4b336d7b6d48",
+              "sourceStep": "/api/3/workflow_steps/96652051-0f68-5e12-b6b7-a09aca9ad3c7",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "e18d84ae-a93c-553f-816d-c50acfb6597b"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Prepare -> List Keys",
+              "targetStep": "/api/3/workflow_steps/97fcfc6e-a5aa-5794-aaf3-018335ed3b80",
+              "sourceStep": "/api/3/workflow_steps/9013f263-da17-54c8-8616-4b336d7b6d48",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "bb11a1a3-f5bd-590c-a883-3c477883c194"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "List Keys -> Has Keys",
+              "targetStep": "/api/3/workflow_steps/82528e57-5c3c-5ad3-874e-08068a82bf74",
+              "sourceStep": "/api/3/workflow_steps/97fcfc6e-a5aa-5794-aaf3-018335ed3b80",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "db64bd9c-c86e-51eb-ba4a-dc8f0254b2b8"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Has Keys -> Read Each Entry",
+              "targetStep": "/api/3/workflow_steps/bcb16a55-fed3-57ee-8f35-2e44209c62df",
+              "sourceStep": "/api/3/workflow_steps/82528e57-5c3c-5ad3-874e-08068a82bf74",
+              "label": "folder has entries",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "9f1178e1-f583-5fdf-96f9-0659c86d2fa0"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Has Keys -> Summarize Empty",
+              "targetStep": "/api/3/workflow_steps/a0881c09-8208-52e2-9f6f-84a831c27d7a",
+              "sourceStep": "/api/3/workflow_steps/82528e57-5c3c-5ad3-874e-08068a82bf74",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "da873546-62a1-574d-9592-6995f088cbcf"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Read Each Entry -> Summarize Audit",
+              "targetStep": "/api/3/workflow_steps/cc1c997f-c543-55f6-a191-808d98b9dbbc",
+              "sourceStep": "/api/3/workflow_steps/bcb16a55-fed3-57ee-8f35-2e44209c62df",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "f15087b0-bb8a-5fef-8ef8-9e96d3f2765b"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarize Audit -> End",
+              "targetStep": "/api/3/workflow_steps/d1a4b51d-4a18-5dd0-9de1-661be500eab6",
+              "sourceStep": "/api/3/workflow_steps/cc1c997f-c543-55f6-a191-808d98b9dbbc",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "4221b07c-28b2-5fc3-ae6f-ff244499a087"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarize Empty -> End",
+              "targetStep": "/api/3/workflow_steps/d1a4b51d-4a18-5dd0-9de1-661be500eab6",
+              "sourceStep": "/api/3/workflow_steps/a0881c09-8208-52e2-9f6f-84a831c27d7a",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "4df1f43d-2cba-53f4-98b4-bb8c89d1bcd1"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "cef9743c-91c0-58c0-804b-1ec6cfdc56a8",
+          "owners": [],
+          "isPrivate": false
+        },
+        {
+          "@type": "Workflow",
+          "name": "Revoke Bad Secret Version",
+          "aliasName": null,
+          "tag": "#HashiCorp Vault",
+          "recordTags": [],
+          "description": "Problem: the latest version of a secret was written with a wrong or leaked value and must stop being served. This playbook reads the metadata first and refuses to act unless the secret exists, its latest version is not already deleted and, when an expected version is given, that is the version Vault currently holds. It soft-deletes the latest version, then reads the metadata back to confirm the deletion. Earlier versions stay readable by number.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796687598,
+          "collection": "/api/3/workflow_collections/60ea4d0f-f709-59f1-ab59-019ef8c2636a",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/55ce1729-aa10-5e94-a5db-e81e8c73c7bd",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "path",
+                    "label": "Secret path under the mount",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "expected_version",
+                    "label": "Version you expect to revoke (optional safety check)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  }
+                ],
+                "title": "Revoke Bad Secret Version",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "fec606b1-6f22-5931-8035-dce91004e675",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "path": "{{vars.request.data[\"path\"]}}",
+                      "expected_version": "{{vars.request.data[\"expected_version\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "55ce1729-aa10-5e94-a5db-e81e8c73c7bd"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Prepare",
+              "description": null,
+              "arguments": {
+                "path": "{{ vars.input.params.path | trim | trim('/') }}",
+                "expected": "{{ (vars.input.params.expected_version | default('', true) | string | trim) }}"
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "c976b55a-14a1-5c10-962e-3fdf062f575d"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Read Before",
+              "description": null,
+              "arguments": {
+                "connector": "hashicorp-vault-kv",
+                "operation": "read_metadata",
+                "params": {
+                  "path": "{{ vars.path }}",
+                  "missing_ok": true
+                },
+                "ignore_errors": true,
+                "version": "1.2.2",
+                "name": "HashiCorp Vault KV",
+                "operationTitle": "Get Secret Metadata",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "6c3bd3a5-23f1-5a7a-9694-90b5374005d8"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Revocable",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "latest version is live and is the expected one",
+                    "condition": "{{ vars.steps.Read_Before.data is defined and vars.steps.Read_Before.data is not none and vars.steps.Read_Before.data.exists == true and vars.steps.Read_Before.data.current_deleted == false and (vars.expected == '' or (vars.expected | int) == vars.steps.Read_Before.data.current_version) }}",
+                    "step_iri": "/api/3/workflow_steps/35441e77-16b6-5f89-9d77-57a46e94a223",
+                    "step_name": "Delete Latest"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/7a3672ec-fe8f-51b2-858a-2824f27414bc",
+                    "step_name": "Summarize Not Revoked"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "ec8bfd54-f491-51e7-afd6-e3a95409bd77"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Delete Latest",
+              "description": null,
+              "arguments": {
+                "connector": "hashicorp-vault-kv",
+                "operation": "delete_secret",
+                "params": {
+                  "path": "{{ vars.path }}"
+                },
+                "ignore_errors": true,
+                "version": "1.2.2",
+                "name": "HashiCorp Vault KV",
+                "operationTitle": "Delete Secret Version",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "35441e77-16b6-5f89-9d77-57a46e94a223"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Read After",
+              "description": null,
+              "arguments": {
+                "connector": "hashicorp-vault-kv",
+                "operation": "read_metadata",
+                "params": {
+                  "path": "{{ vars.path }}",
+                  "missing_ok": true
+                },
+                "ignore_errors": true,
+                "version": "1.2.2",
+                "name": "HashiCorp Vault KV",
+                "operationTitle": "Get Secret Metadata",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "06768e67-fcfe-5af2-87ab-1cf4eb928d1b"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Confirm Revoked",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "latest version now deleted",
+                    "condition": "{{ vars.steps.Read_After.data is defined and vars.steps.Read_After.data is not none and vars.steps.Read_After.data.current_deleted == true }}",
+                    "step_iri": "/api/3/workflow_steps/60f542c3-f133-529a-98fb-11c4a9434c90",
+                    "step_name": "Summarize Revoked"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/a6040cd7-676b-54d0-af7a-e3b7665ad6f3",
+                    "step_name": "Summarize Unconfirmed"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "900",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "0e027bae-770b-5814-8608-5a3754fcac63"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarize Revoked",
+              "description": null,
+              "arguments": {
+                "summary": "{%- set b = vars.steps.Read_Before.data -%}\nRevoked version {{ b.current_version }} of {{ vars.path }} (soft delete). Vault now reports the latest version as deleted.\nConsumers that read the latest version get a 404 until a new version is written. Earlier versions are still readable by number, and a deleted version can be restored by an operator if the revocation was a mistake.\nNext step: write a clean secret with Rotate and Verify Secret.\n"
+              },
+              "status": null,
+              "top": "1030",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "60f542c3-f133-529a-98fb-11c4a9434c90"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarize Not Revoked",
+              "description": null,
+              "arguments": {
+                "summary": "{%- set b = vars.steps.Read_Before.data if (vars.steps.Read_Before.data is defined and vars.steps.Read_Before.data is not none) else none -%}\n{%- if b is none -%}\nNothing revoked: the metadata of {{ vars.path }} could not be read. Check the path and the token's read rights.\n{%- elif b.exists == false -%}\nNothing revoked: no secret exists at {{ vars.path }}.\n{%- elif b.current_deleted == true -%}\nNothing revoked: the latest version of {{ vars.path }} is already deleted.\n{%- else -%}\nNothing revoked: the latest version of {{ vars.path }} is {{ b.current_version }}, not the expected version {{ vars.expected }}. Check the version and run again.\n{%- endif %}\n"
+              },
+              "status": null,
+              "top": "640",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "7a3672ec-fe8f-51b2-858a-2824f27414bc"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarize Unconfirmed",
+              "description": null,
+              "arguments": {
+                "summary": "Revocation of {{ vars.path }} was requested but NOT confirmed: the metadata read after the delete does not show the latest version as deleted. Check the secret in Vault before relying on the revocation."
+              },
+              "status": null,
+              "top": "1030",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "a6040cd7-676b-54d0-af7a-e3b7665ad6f3"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "1160",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "df287e8e-5300-5190-908d-8f5836ed4ed8"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Prepare",
+              "targetStep": "/api/3/workflow_steps/c976b55a-14a1-5c10-962e-3fdf062f575d",
+              "sourceStep": "/api/3/workflow_steps/55ce1729-aa10-5e94-a5db-e81e8c73c7bd",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "8171a85a-f335-5edf-9e6f-3b47e3d817d1"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Prepare -> Read Before",
+              "targetStep": "/api/3/workflow_steps/6c3bd3a5-23f1-5a7a-9694-90b5374005d8",
+              "sourceStep": "/api/3/workflow_steps/c976b55a-14a1-5c10-962e-3fdf062f575d",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "ad6f4977-1ab8-56e4-8607-bf8b1578dca9"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Read Before -> Revocable",
+              "targetStep": "/api/3/workflow_steps/ec8bfd54-f491-51e7-afd6-e3a95409bd77",
+              "sourceStep": "/api/3/workflow_steps/6c3bd3a5-23f1-5a7a-9694-90b5374005d8",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "66c60492-c000-51d1-b24d-7b6ca0385651"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Revocable -> Delete Latest",
+              "targetStep": "/api/3/workflow_steps/35441e77-16b6-5f89-9d77-57a46e94a223",
+              "sourceStep": "/api/3/workflow_steps/ec8bfd54-f491-51e7-afd6-e3a95409bd77",
+              "label": "latest version is live and is the expected one",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "890beb11-3cd8-538c-b756-5ac2d1eb82b9"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Revocable -> Summarize Not Revoked",
+              "targetStep": "/api/3/workflow_steps/7a3672ec-fe8f-51b2-858a-2824f27414bc",
+              "sourceStep": "/api/3/workflow_steps/ec8bfd54-f491-51e7-afd6-e3a95409bd77",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "a55a6ebe-b4c4-5086-a158-21cd775e6347"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Delete Latest -> Read After",
+              "targetStep": "/api/3/workflow_steps/06768e67-fcfe-5af2-87ab-1cf4eb928d1b",
+              "sourceStep": "/api/3/workflow_steps/35441e77-16b6-5f89-9d77-57a46e94a223",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "601f16fe-e7d0-50fd-9831-b22bfbac8c28"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Read After -> Confirm Revoked",
+              "targetStep": "/api/3/workflow_steps/0e027bae-770b-5814-8608-5a3754fcac63",
+              "sourceStep": "/api/3/workflow_steps/06768e67-fcfe-5af2-87ab-1cf4eb928d1b",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "6a9e87c5-8658-55b1-8a61-9ee88e9fd25c"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Confirm Revoked -> Summarize Revoked",
+              "targetStep": "/api/3/workflow_steps/60f542c3-f133-529a-98fb-11c4a9434c90",
+              "sourceStep": "/api/3/workflow_steps/0e027bae-770b-5814-8608-5a3754fcac63",
+              "label": "latest version now deleted",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "161174a5-044e-5a45-a679-e6c23a9150d4"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Confirm Revoked -> Summarize Unconfirmed",
+              "targetStep": "/api/3/workflow_steps/a6040cd7-676b-54d0-af7a-e3b7665ad6f3",
+              "sourceStep": "/api/3/workflow_steps/0e027bae-770b-5814-8608-5a3754fcac63",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "5007a093-59b8-5bc1-a705-688bbe211eeb"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarize Revoked -> End",
+              "targetStep": "/api/3/workflow_steps/df287e8e-5300-5190-908d-8f5836ed4ed8",
+              "sourceStep": "/api/3/workflow_steps/60f542c3-f133-529a-98fb-11c4a9434c90",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "1ff98e88-563e-57b8-9fd9-e9c03efc4902"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarize Not Revoked -> End",
+              "targetStep": "/api/3/workflow_steps/df287e8e-5300-5190-908d-8f5836ed4ed8",
+              "sourceStep": "/api/3/workflow_steps/7a3672ec-fe8f-51b2-858a-2824f27414bc",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "016f6085-e691-5b8d-9e06-bd8382cf5ce2"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarize Unconfirmed -> End",
+              "targetStep": "/api/3/workflow_steps/df287e8e-5300-5190-908d-8f5836ed4ed8",
+              "sourceStep": "/api/3/workflow_steps/a6040cd7-676b-54d0-af7a-e3b7665ad6f3",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "ac229bb3-99a9-5eee-8110-2ba18efb44bb"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "d32fe09c-923e-5857-9ae1-07e07cf547de",
+          "owners": [],
+          "isPrivate": false
+        }
+      ]
+    }
+  ]
+}

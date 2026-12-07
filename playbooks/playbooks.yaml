@@ -1,0 +1,481 @@
+# Source of truth for the sample playbook collection shipped with the HashiCorp Vault KV
+# connector. Build playbooks/playbooks.json from this file:
+#   fsrpb compile playbooks/playbooks.yaml -o playbooks/playbooks.json
+#
+# Every playbook is a use case: it chains several connector operations, makes a decision on
+# what Vault returned, and ends with a plain-language summary in the "summary" variable that
+# an analyst can act on. No summary ever contains a secret value: they report paths, versions,
+# field names, tag keys and counts only.
+
+collection: Sample - HashiCorp Vault KV - 1.2.2
+description: >-
+  Use-case playbooks for the HashiCorp Vault KV connector. They rotate a secret and verify the
+  new version by reading it back, find the secrets carrying a tag and update their metadata,
+  audit a folder of secrets (versions and custom metadata), and revoke a bad version and confirm
+  it is gone. Secret values are never written to a summary.
+visible: true
+
+playbooks:
+
+  # ---------------------------------------------------------------------------
+  # Rotate
+  # ---------------------------------------------------------------------------
+
+  - name: "Rotate and Verify Secret"
+    description: "Problem: a credential in Vault must be replaced and the rotation must be provably in effect, not just written. This playbook checks the token, confirms the secret already exists (so a typo does not create a new secret), writes the new field set as a new KV version, reads that exact version back and checks that the version Vault reports as current is the one just written. The summary names the path and the version change; it never includes the secret value."
+    tag: "#HashiCorp Vault"
+    steps:
+      - name: Start
+        type: start
+        module: alerts
+        button_label: "Rotate and Verify Secret"
+        requires_record: false
+        inputVariables:
+          - {name: secret_path, label: "Secret path under the mount (e.g. apps/openwebui)", formType: text}
+          - {name: secret_data, label: "New secret fields as a JSON object (all fields to keep)", formType: textarea}
+        next: Prepare
+
+      - name: Prepare
+        type: set_variable
+        vars:
+          path: "{{ vars.input.params.secret_path | trim | trim('/') }}"
+        next: Check Token
+
+      - name: Check Token
+        type: connector
+        connector: hashicorp-vault-kv
+        operation: get_health
+        ignore_errors: true
+        next: Token Valid
+
+      - name: Token Valid
+        type: decision
+        conditions:
+          - display: token valid
+            when: "{{ vars.steps.Check_Token.data is defined and vars.steps.Check_Token.data is not none and vars.steps.Check_Token.data.valid == true }}"
+            next: Read Before
+        default: Report Token Failed
+
+      - name: Read Before
+        type: connector
+        connector: hashicorp-vault-kv
+        operation: read_metadata
+        params:
+          path: "{{ vars.path }}"
+          missing_ok: true
+        ignore_errors: true
+        next: Secret Exists
+
+      - name: Secret Exists
+        type: decision
+        conditions:
+          - display: secret exists
+            when: "{{ vars.steps.Read_Before.data is defined and vars.steps.Read_Before.data is not none and vars.steps.Read_Before.data.exists == true }}"
+            next: Write New Version
+        default: Report Missing Secret
+
+      - name: Write New Version
+        type: connector
+        connector: hashicorp-vault-kv
+        operation: write_secret
+        params:
+          path: "{{ vars.path }}"
+          secret_data: "{{ vars.input.params.secret_data }}"
+          create_only: false
+        ignore_errors: true
+        next: Write Succeeded
+
+      - name: Write Succeeded
+        type: decision
+        conditions:
+          - display: new version written
+            when: "{{ vars.steps.Write_New_Version.data is defined and vars.steps.Write_New_Version.data is not none and vars.steps.Write_New_Version.data.version is defined }}"
+            next: Read Back Version
+        default: Report Write Failed
+
+      - name: Read Back Version
+        type: connector
+        connector: hashicorp-vault-kv
+        operation: read_secret
+        params:
+          path: "{{ vars.path }}"
+          version: "{{ vars.steps.Write_New_Version.data.version }}"
+        ignore_errors: true
+        next: Check Current Version
+
+      - name: Check Current Version
+        type: decision
+        conditions:
+          - display: read-back matches the written version
+            when: "{{ vars.steps.Read_Back_Version.data is defined and vars.steps.Read_Back_Version.data is not none and vars.steps.Read_Back_Version.data.version == vars.steps.Write_New_Version.data.version }}"
+            next: Confirm Current
+        default: Report Unverified
+
+      - name: Confirm Current
+        type: connector
+        connector: hashicorp-vault-kv
+        operation: read_metadata
+        params:
+          path: "{{ vars.path }}"
+        ignore_errors: true
+        next: Decide Current
+
+      - name: Decide Current
+        type: decision
+        conditions:
+          - display: written version is current
+            when: "{{ vars.steps.Confirm_Current.data is defined and vars.steps.Confirm_Current.data is not none and vars.steps.Confirm_Current.data.current_version == vars.steps.Write_New_Version.data.version and vars.steps.Confirm_Current.data.current_deleted == false }}"
+            next: Summarize Rotation
+        default: Report Unverified
+
+      - name: Summarize Rotation
+        type: set_variable
+        vars:
+          summary: |
+            {%- set before = vars.steps.Read_Before.data.current_version -%}
+            {%- set new = vars.steps.Write_New_Version.data.version -%}
+            {%- set keys = vars.steps.Read_Back_Version.data.data | list -%}
+            Rotated {{ vars.path }}: version {{ before }} replaced by version {{ new }}.
+            Verified: version {{ new }} was read back and Vault reports it as the current version.
+            Fields stored in version {{ new }}: {{ keys | join(', ') if keys else 'none' }}.
+            The secret value is not included in this summary.
+        next: End
+
+      - name: Report Missing Secret
+        type: set_variable
+        vars:
+          summary: "Rotation NOT applied: no secret exists at {{ vars.path }} (or the token cannot read its metadata). Nothing was written. If the secret is new, create it with the Write Secret operation using Create Only; if the path is wrong, check it and run again."
+        next: End
+
+      - name: Report Token Failed
+        type: set_variable
+        vars:
+          summary: "Rotation NOT applied: the Vault connection or token check failed, so nothing was written to {{ vars.path }}. Check the server URL and token in the connector configuration, then run again."
+        next: End
+
+      - name: Report Write Failed
+        type: set_variable
+        vars:
+          summary: "Rotation NOT applied: Vault rejected the write to {{ vars.path }}. The token needs create or update rights on that path, and the new secret data must be a JSON object. The secret is unchanged."
+        next: End
+
+      - name: Report Unverified
+        type: set_variable
+        vars:
+          summary: "Rotation of {{ vars.path }} WRITTEN but NOT verified: the new version could not be read back or is not the current version. Check the secret in Vault before relying on it; the previous version is still readable by its number."
+        next: End
+
+      - name: End
+        type: end
+
+  # ---------------------------------------------------------------------------
+  # Find and update tagged secrets
+  # ---------------------------------------------------------------------------
+
+  - name: "Find and Update Tagged Secrets"
+    description: "Problem: every secret tagged with a given ID (for example a FortiAIGate key id) must get a status update when that ID is retired, and Vault cannot search by tag. This playbook walks the folder, finds the secret carrying each tag value, and updates only the secrets that match exactly one path. Values that match several secrets are reported as conflicts and left alone. It patches metadata only, so no secret value is read or changed."
+    tag: "#HashiCorp Vault"
+    steps:
+      - name: Start
+        type: start
+        module: alerts
+        button_label: "Find and Update Tagged Secrets"
+        requires_record: false
+        inputVariables:
+          - {name: folder, label: "Folder to search, including sub-folders (blank = whole mount)", formType: text}
+          - {name: metadata_key, label: "Custom metadata tag to look for (e.g. faig_key_id)", formType: text}
+          - {name: tag_values, label: "Tag values to find, as a JSON array or comma-separated", formType: text}
+          - {name: metadata_patch, label: "Metadata to set on each match, as a JSON object (e.g. {\"status\": \"retired\"})", formType: text}
+        next: Prepare
+
+      - name: Prepare
+        type: set_variable
+        vars:
+          folder: "{{ vars.input.params.folder | default('', true) | trim | trim('/') }}"
+          metadata_key: "{{ vars.input.params.metadata_key | trim }}"
+        next: Find Tagged
+
+      - name: Find Tagged
+        type: connector
+        connector: hashicorp-vault-kv
+        operation: find_secrets_by_metadata
+        params:
+          path: "{{ vars.folder }}"
+          metadata_key: "{{ vars.metadata_key }}"
+          values: "{{ vars.input.params.tag_values }}"
+          max_paths: 1000
+        ignore_errors: true
+        next: Find Succeeded
+
+      - name: Find Succeeded
+        type: decision
+        conditions:
+          - display: search returned
+            when: "{{ vars.steps.Find_Tagged.data is defined and vars.steps.Find_Tagged.data is not none }}"
+            next: Any Match
+        default: Report Find Failed
+
+      - name: Any Match
+        type: decision
+        conditions:
+          - display: at least one unambiguous match
+            when: "{{ vars.steps.Find_Tagged.data.matches | length > 0 }}"
+            next: Update Each Match
+        default: Summarize Find
+
+      - name: Update Each Match
+        type: connector
+        connector: hashicorp-vault-kv
+        operation: patch_metadata
+        for_each:
+          item: "{{ vars.steps.Find_Tagged.data.matches }}"
+        params:
+          path: "{{ vars.item.path }}"
+          custom_metadata: "{{ vars.input.params.metadata_patch }}"
+        ignore_errors: true
+        next: Summarize Find
+
+      - name: Summarize Find
+        type: set_variable
+        vars:
+          summary: |
+            {%- set f = vars.steps.Find_Tagged.data if (vars.steps.Find_Tagged.data is defined and vars.steps.Find_Tagged.data is not none) else none -%}
+            {%- if f is none -%}
+            Search NOT run: Vault could not list or read the metadata under "{{ vars.folder or 'the mount root' }}". Check the folder and the token's list and read rights on metadata, then run again.
+            {%- else -%}
+            Searched {{ f.scanned }} secret(s) under "{{ vars.folder or 'the mount root' }}" for tag {{ vars.metadata_key }}; {{ f.tagged | length }} carry the tag.
+            {%- set ups = vars.steps.Update_Each_Match if vars.steps.Update_Each_Match is defined else [] %}
+            {%- set ns = namespace(i=0, ok=0, bad=0) %}
+            {%- for m in f.matches %}
+            {%- set r = ups[ns.i] if ns.i < (ups | length) else none %}
+            {%- set ns.i = ns.i + 1 %}
+            {%- if r is not none and r.data is defined and r.data is not none %}
+            {%- set ns.ok = ns.ok + 1 %}
+            - UPDATED {{ m.path }} ({{ vars.metadata_key }}={{ m.value }}): metadata keys now {{ r.data.custom_metadata.keys() | list | join(', ') }}, version {{ r.data.current_version }} unchanged.
+            {%- else %}
+            {%- set ns.bad = ns.bad + 1 %}
+            - FAILED {{ m.path }} ({{ vars.metadata_key }}={{ m.value }}): the metadata update was refused; check the token's patch rights on the metadata path.
+            {%- endif %}
+            {%- endfor %}
+            {%- if f.matches | length == 0 %}
+            No secret carries exactly one of the requested values; nothing was updated.
+            {%- endif %}
+            {%- if f.unmatched | length > 0 %}
+            Not found (no secret carries it): {{ f.unmatched | join(', ') }}.
+            {%- endif %}
+            {%- for c in f.conflicts %}
+            CONFLICT {{ c.value }}: {{ c.paths | length }} secrets carry this value ({{ c.paths | join(', ') }}). Not updated; resolve the duplicate and run again.
+            {%- endfor %}
+            {%- if f.deleted | length > 0 %}
+            Skipped (latest version deleted): {{ f.deleted | join(', ') }}.
+            {%- endif %}
+            {%- if f.matches | length > 0 %}
+            Summary: {{ ns.ok }} updated, {{ ns.bad }} failed. No secret value was read or changed.
+            {%- endif %}
+            {%- endif %}
+        next: End
+
+      - name: Report Find Failed
+        type: set_variable
+        vars:
+          summary: "Search NOT run: the find call failed for {{ vars.folder or 'the mount root' }}. Check the connector configuration and the token's list and read rights on metadata. Nothing was updated."
+        next: End
+
+      - name: End
+        type: end
+
+  # ---------------------------------------------------------------------------
+  # Audit
+  # ---------------------------------------------------------------------------
+
+  - name: "Audit Secret Path"
+    description: "Problem: before a migration or a clean-up, someone needs to know what is stored under a folder: which secrets exist, how many versions each has, whether the latest version is deleted, and which custom metadata tags they carry. This playbook lists the folder and reads each entry's metadata (never a secret value), then writes one line per secret. Sub-folders are listed and must be audited by running this playbook on them."
+    tag: "#HashiCorp Vault"
+    steps:
+      - name: Start
+        type: start
+        module: alerts
+        button_label: "Audit Secret Path"
+        requires_record: false
+        inputVariables:
+          - {name: path, label: "Folder to audit (blank = mount root)", formType: text}
+        next: Prepare
+
+      - name: Prepare
+        type: set_variable
+        vars:
+          folder: "{{ vars.input.params.path | default('', true) | trim | trim('/') }}"
+        next: List Keys
+
+      - name: List Keys
+        type: connector
+        connector: hashicorp-vault-kv
+        operation: list_secrets
+        params:
+          path: "{{ vars.folder }}"
+        ignore_errors: true
+        next: Has Keys
+
+      - name: Has Keys
+        type: decision
+        conditions:
+          - display: folder has entries
+            when: "{{ vars.steps.List_Keys.data is defined and vars.steps.List_Keys.data is not none and vars.steps.List_Keys.data['keys'] | length > 0 }}"
+            next: Read Each Entry
+        default: Summarize Empty
+
+      - name: Read Each Entry
+        type: connector
+        connector: hashicorp-vault-kv
+        operation: read_metadata
+        for_each:
+          item: "{{ vars.steps.List_Keys.data['keys'] }}"
+        params:
+          path: "{{ (vars.folder ~ '/' if vars.folder else '') ~ vars.item }}"
+          missing_ok: false
+        ignore_errors: true
+        next: Summarize Audit
+
+      - name: Summarize Audit
+        type: set_variable
+        vars:
+          summary: |
+            {%- set keys = vars.steps.List_Keys.data['keys'] -%}
+            {%- set reads = vars.steps.Read_Each_Entry if vars.steps.Read_Each_Entry is defined else [] -%}
+            Audit of "{{ vars.folder or 'the mount root' }}": {{ keys | length }} entr{{ 'y' if keys | length == 1 else 'ies' }}.
+            {%- set ns = namespace(i=0, secrets=0, folders=0, deleted=0, unreadable=0) %}
+            {%- for k in keys %}
+            {%- set r = reads[ns.i] if ns.i < (reads | length) else none %}
+            {%- set ns.i = ns.i + 1 %}
+            {%- if k.endswith('/') %}
+            {%- set ns.folders = ns.folders + 1 %}
+            - [folder] {{ k }}: sub-folder, run this audit on it to list its secrets.
+            {%- elif r is none or r.data is not defined or r.data is none %}
+            {%- set ns.unreadable = ns.unreadable + 1 %}
+            - [unreadable] {{ k }}: metadata could not be read (check the token's read rights).
+            {%- else %}
+            {%- set ns.secrets = ns.secrets + 1 %}
+            {%- set tags = r.data.custom_metadata %}
+            {%- set tag_text = (tags.items() | map('join', '=') | list | join(', ')) if tags else 'no custom metadata' %}
+            {%- if r.data.current_deleted %}
+            {%- set ns.deleted = ns.deleted + 1 %}
+            {%- endif %}
+            - {{ k }}: version {{ r.data.current_version }}{{ ' (latest version DELETED)' if r.data.current_deleted else '' }}, updated {{ r.data.updated_time or 'unknown' }}; tags: {{ tag_text }}.
+            {%- endif %}
+            {%- endfor %}
+            Totals: {{ ns.secrets }} secret(s), {{ ns.folders }} sub-folder(s), {{ ns.deleted }} with a deleted latest version, {{ ns.unreadable }} unreadable. No secret value was read.
+        next: End
+
+      - name: Summarize Empty
+        type: set_variable
+        vars:
+          summary: "Audit of \"{{ vars.folder or 'the mount root' }}\": nothing listed. The folder is empty, does not exist, or the token cannot list it. Check the path and the token's list rights."
+        next: End
+
+      - name: End
+        type: end
+
+  # ---------------------------------------------------------------------------
+  # Revoke
+  # ---------------------------------------------------------------------------
+
+  - name: "Revoke Bad Secret Version"
+    description: "Problem: the latest version of a secret was written with a wrong or leaked value and must stop being served. This playbook reads the metadata first and refuses to act unless the secret exists, its latest version is not already deleted and, when an expected version is given, that is the version Vault currently holds. It soft-deletes the latest version, then reads the metadata back to confirm the deletion. Earlier versions stay readable by number."
+    tag: "#HashiCorp Vault"
+    steps:
+      - name: Start
+        type: start
+        module: alerts
+        button_label: "Revoke Bad Secret Version"
+        requires_record: false
+        inputVariables:
+          - {name: path, label: "Secret path under the mount", formType: text}
+          - {name: expected_version, label: "Version you expect to revoke (optional safety check)", formType: text}
+        next: Prepare
+
+      - name: Prepare
+        type: set_variable
+        vars:
+          path: "{{ vars.input.params.path | trim | trim('/') }}"
+          expected: "{{ (vars.input.params.expected_version | default('', true) | string | trim) }}"
+        next: Read Before
+
+      - name: Read Before
+        type: connector
+        connector: hashicorp-vault-kv
+        operation: read_metadata
+        params:
+          path: "{{ vars.path }}"
+          missing_ok: true
+        ignore_errors: true
+        next: Revocable
+
+      - name: Revocable
+        type: decision
+        conditions:
+          - display: latest version is live and is the expected one
+            when: "{{ vars.steps.Read_Before.data is defined and vars.steps.Read_Before.data is not none and vars.steps.Read_Before.data.exists == true and vars.steps.Read_Before.data.current_deleted == false and (vars.expected == '' or (vars.expected | int) == vars.steps.Read_Before.data.current_version) }}"
+            next: Delete Latest
+        default: Summarize Not Revoked
+
+      - name: Delete Latest
+        type: connector
+        connector: hashicorp-vault-kv
+        operation: delete_secret
+        params:
+          path: "{{ vars.path }}"
+        ignore_errors: true
+        next: Read After
+
+      - name: Read After
+        type: connector
+        connector: hashicorp-vault-kv
+        operation: read_metadata
+        params:
+          path: "{{ vars.path }}"
+          missing_ok: true
+        ignore_errors: true
+        next: Confirm Revoked
+
+      - name: Confirm Revoked
+        type: decision
+        conditions:
+          - display: latest version now deleted
+            when: "{{ vars.steps.Read_After.data is defined and vars.steps.Read_After.data is not none and vars.steps.Read_After.data.current_deleted == true }}"
+            next: Summarize Revoked
+        default: Summarize Unconfirmed
+
+      - name: Summarize Revoked
+        type: set_variable
+        vars:
+          summary: |
+            {%- set b = vars.steps.Read_Before.data -%}
+            Revoked version {{ b.current_version }} of {{ vars.path }} (soft delete). Vault now reports the latest version as deleted.
+            Consumers that read the latest version get a 404 until a new version is written. Earlier versions are still readable by number, and a deleted version can be restored by an operator if the revocation was a mistake.
+            Next step: write a clean secret with Rotate and Verify Secret.
+        next: End
+
+      - name: Summarize Not Revoked
+        type: set_variable
+        vars:
+          summary: |
+            {%- set b = vars.steps.Read_Before.data if (vars.steps.Read_Before.data is defined and vars.steps.Read_Before.data is not none) else none -%}
+            {%- if b is none -%}
+            Nothing revoked: the metadata of {{ vars.path }} could not be read. Check the path and the token's read rights.
+            {%- elif b.exists == false -%}
+            Nothing revoked: no secret exists at {{ vars.path }}.
+            {%- elif b.current_deleted == true -%}
+            Nothing revoked: the latest version of {{ vars.path }} is already deleted.
+            {%- else -%}
+            Nothing revoked: the latest version of {{ vars.path }} is {{ b.current_version }}, not the expected version {{ vars.expected }}. Check the version and run again.
+            {%- endif %}
+        next: End
+
+      - name: Summarize Unconfirmed
+        type: set_variable
+        vars:
+          summary: "Revocation of {{ vars.path }} was requested but NOT confirmed: the metadata read after the delete does not show the latest version as deleted. Check the secret in Vault before relying on the revocation."
+        next: End
+
+      - name: End
+        type: end

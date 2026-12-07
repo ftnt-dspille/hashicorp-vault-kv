@@ -1,3 +1,15 @@
+## 1.2.2
+
+- New sample playbook collection **Sample - HashiCorp Vault KV - 1.2.2** (`playbooks/playbooks.yaml`,
+  compiled to `playbooks/playbooks.json`). Four use cases: **Rotate and Verify Secret** (checks the
+  token and that the secret exists, writes a new version, reads that version back and checks Vault
+  reports it as current), **Find and Update Tagged Secrets** (updates only the secrets that match a
+  tag value exactly once and reports conflicts without touching them), **Audit Secret Path** (versions,
+  deleted latest versions and custom metadata for each entry, never a value) and **Revoke Bad Secret
+  Version** (soft-deletes the latest version only when it is the expected one, then confirms).
+- Summaries never include a secret value.
+- The playbooks need no connector change: 1.2.2 has the same operations and parameters as 1.2.1.
+
 # hashicorp-vault-kv release notes
 
 ## 1.2.1
